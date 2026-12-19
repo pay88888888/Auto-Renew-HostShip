@@ -17,7 +17,12 @@ with SB(**kwargs) as sb:
  sb.open("https://panel.host-ship.com/auth/login");sb.sleep(3)
  try:sb.uc_gui_click_captcha()
  except Exception as e:log(e)
- sb.sleep(3);sb.type('input[name="username"],input[type="text"],input[type="email"]',USERNAME)
+ for _ in range(12):
+  try:sb.uc_gui_click_captcha()
+  except Exception:pass
+  sb.sleep(5)
+  if sb.execute_script("(()=>{const b=[...document.querySelectorAll('button')].find(x=>(x.innerText||'').trim()==='登录');return !!(b&&!b.disabled)})()"):break
+ sb.type('input[name="username"],input[type="text"],input[type="email"]',USERNAME)
  sb.type('input[type="password"]',PASSWORD);click(sb,"登录");sb.sleep(5)
  log("登录后",sb.get_current_url())
  sb.open("https://panel.host-ship.com/");sb.sleep(3)
