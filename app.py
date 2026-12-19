@@ -20,7 +20,11 @@ with SB(**kwargs) as sb:
  sb.sleep(3);sb.type('input[name="username"],input[type="text"],input[type="email"]',USERNAME)
  sb.type('input[type="password"]',PASSWORD);click(sb,"登录");sb.sleep(5)
  log("登录后",sb.get_current_url())
- for sid in SERVERS:
+ sb.open("https://panel.host-ship.com/");sb.sleep(3)
+ log("服务器列表",sb.get_text("body")[:500])
+ ids=sb.execute_script("(()=>[...new Set([...document.querySelectorAll('a')].map(a=>a.href).filter(h=>h.includes('/server/')).map(h=>h.split('/server/')[1].split('/')[0]))])()")
+ log("获取服务器",ids)
+ for sid in (ids or SERVERS):
   sb.open(f"https://panel.host-ship.com/server/{sid}");sb.sleep(3)
   log(sid,sb.get_text("body")[:500])
   click(sb,"Renew");sb.sleep(2);click(sb,"续期");sb.sleep(3)
