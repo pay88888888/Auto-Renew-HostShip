@@ -15,6 +15,14 @@ if os.getenv("IS_PROXY","false").lower()=="true":
  kwargs["proxy"]=os.getenv("PROXY_SERVER","").strip() or "socks5://127.0.0.1:1080";log("代理",kwargs["proxy"])
 with SB(**kwargs) as sb:
  sb.open("https://panel.host-ship.com/auth/login");sb.sleep(3)
+ ck=os.getenv("COOKIE","")
+ if ck:
+  for part in ck.split(";"):
+   if "=" in part:
+    n,v=part.strip().split("=",1)
+    try:sb.add_cookie({"name":n,"value":v,"domain":"panel.host-ship.com","path":"/"})
+    except Exception as e:log("cookie",n,e)
+  sb.open("https://panel.host-ship.com/");sb.sleep(3);log("cookie登录",sb.get_current_url())
  try:sb.uc_gui_click_captcha()
  except Exception as e:log(e)
  for _ in range(12):
