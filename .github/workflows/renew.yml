@@ -1,0 +1,53 @@
+name: Auto Renew HostShip
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+jobs:
+  Renew-hostship:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      USERNAME: ${{ secrets.USERNAME }}
+      PASSWORD: ${{ secrets.PASSWORD }}
+      IS_PROXY: "true"
+      PROXY_TYPE: "socks5"
+      PROXY_HOST: ${{ secrets.PROXY_HOST }}
+      PROXY_PORT: ${{ secrets.PROXY_PORT }}
+      PROXY_USER: ${{ secrets.PROXY_USER }}
+      PROXY_PASS: ${{ secrets.PROXY_PASS }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          pip install requests urllib3 playwright
+          playwright install --with-deps chromium
+
+      - name: Validate proxy configuration
+        run: |
+          echo "IS_PROXY=$IS_PROXY"
+          echo "PROXY_TYPE=$PROXY_TYPE"
+          if [ "$IS_PROXY" = "true" ]; then
+            if [ -z "$PROXY_HOST" ] || [ -z "$PROXY_PORT" ]; then
+              echo "::error::PROXY_HOST/PROXY_PORT secrets are required when IS_PROXY=true"
+              exit 1
+            fi
+            echo "Proxy enabled: $PROXY_TYPE://$PROXY_HOST:$PROXY_PORT"
+          else
+            echo "Proxy disabled"
+          fi
+
+      - name: Run app.py
+        run: python app.py
