@@ -38,5 +38,8 @@ with SB(**kwargs) as sb:
  for sid in ids:
   sb.open(f"https://panel.host-ship.com/server/{sid}");sb.sleep(3)
   log(sid,sb.get_text("body")[:500])
-  click(sb,"Renew");sb.sleep(2);click(sb,"增加");sb.sleep(3)
+  click(sb,"Renew");sb.sleep(2)
+  txt=sb.get_text("body");log(sid,"弹窗",txt[:500])
+  if "Maximum 14 days reached" in txt:log(sid,"已满跳过");continue
+  click(sb,"增加");sb.sleep(3)
   log(sid,"续期后",sb.get_text("body")[:500])
