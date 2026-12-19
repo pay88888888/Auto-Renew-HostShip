@@ -30,6 +30,10 @@ jobs:
           NODE_LINK: ${{ secrets.NODE_LINK }}
         run: |
           set -e
+          if [ -z "$NODE_LINK" ]; then
+            echo "未设置 NODE_LINK，跳过代理，走本地网络"
+            exit 0
+          fi
           echo "正在下载 sing-box..."
           curl -fsSL -o sing-box.tar.gz https://github.com/SagerNet/sing-box/releases/download/v1.11.15/sing-box-1.11.15-linux-amd64.tar.gz
           tar -xzf sing-box.tar.gz
@@ -82,7 +86,7 @@ jobs:
           NODE_LINK: ${{ secrets.NODE_LINK }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
-          IS_PROXY: "true"
+          IS_PROXY: ${{ secrets.NODE_LINK != '' }}
           PROXY_SERVER: "socks5://127.0.0.1:1080"
         run: |
           # 使用 xvfb-run 来提供虚拟显示环境
