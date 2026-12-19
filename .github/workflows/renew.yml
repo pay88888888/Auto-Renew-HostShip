@@ -88,6 +88,7 @@ jobs:
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           IS_PROXY: ${{ secrets.NODE_LINK != '' }}
           PROXY_SERVER: "socks5://127.0.0.1:1080"
+          COOKIE: ${{ secrets.COOKIE }}
         run: |
           # 使用 xvfb-run 来提供虚拟显示环境
           xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" python app.py
