@@ -2,52 +2,88 @@ name: Auto Renew HostShip
 
 on:
   schedule:
-    - cron: '17 */6 * * *'
+    - cron: '17 2 */13 * *'
   workflow_dispatch:
 
 jobs:
-  Renew-hostship:
+  renew:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      USERNAME: ${{ secrets.USERNAME }}
-      PASSWORD: ${{ secrets.PASSWORD }}
-      IS_PROXY: "true"
-      PROXY_TYPE: "socks5"
-      PROXY_HOST: ${{ secrets.PROXY_HOST }}
-      PROXY_PORT: ${{ secrets.PROXY_PORT }}
-      PROXY_USER: ${{ secrets.PROXY_USER }}
-      PROXY_PASS: ${{ secrets.PROXY_PASS }}
+    timeout-minutes: 15
 
     steps:
-      - name: Checkout repository
+      - name: 检出仓库
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: 配置Python环境
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.10'
 
-      - name: Install dependencies
+      - name: 安装依赖
         run: |
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-          pip install requests urllib3 playwright
-          playwright install --with-deps chromium
+          pip install seleniumbase
+          seleniumbase install chromedriver
 
-      - name: Validate proxy configuration
+      - name: 安装sing-box并启动代理
+        env:
+          NODE_LINK: ${{ secrets.NODE_LINK }}
         run: |
-          echo "IS_PROXY=$IS_PROXY"
-          echo "PROXY_TYPE=$PROXY_TYPE"
-          if [ "$IS_PROXY" = "true" ]; then
-            if [ -z "$PROXY_HOST" ] || [ -z "$PROXY_PORT" ]; then
-              echo "::error::PROXY_HOST/PROXY_PORT secrets are required when IS_PROXY=true"
-              exit 1
-            fi
-            echo "Proxy enabled: $PROXY_TYPE://$PROXY_HOST:$PROXY_PORT"
+          set -e
+          echo "正在下载 sing-box..."
+          curl -fsSL -o sing-box.tar.gz https://github.com/SagerNet/sing-box/releases/download/v1.11.15/sing-box-1.11.15-linux-amd64.tar.gz
+          tar -xzf sing-box.tar.gz
+          mv sing-box-*/sing-box ./sing-box
+          chmod +x ./sing-box
+          echo "sing-box 版本: $(./sing-box version)"
+          python3 - << 'PY'
+          import os, json, subprocess, sys
+          try:
+              node_link = os.environ['NODE_LINK'].strip()
+              print('正在解析节点链接...')
+              result = subprocess.run(['./sing-box', 'tools', 'fetch', node_link], capture_output=True, text=True, timeout=30)
+              if result.returncode != 0:
+                  print(f"解析失败: {result.stderr}")
+                  sys.exit(1)
+              outbound = json.loads(result.stdout)
+              if isinstance(outbound, dict) and 'outbounds' in outbound:
+                  outbound = outbound['outbounds'][0]
+              outbound['tag'] = 'proxy'
+              config = {'log': {'level': 'info'}, 'inbounds': [{'type': 'mixed', 'tag': 'mixed-in', 'listen': '127.0.0.1', 'listen_port': 1080}], 'outbounds': [outbound, {'type': 'direct', 'tag': 'direct'}], 'route': {'final': 'proxy'}}
+              with open('config.json', 'w') as f:
+                  json.dump(config, f, indent=2)
+              print('sing-box 配置生成成功')
+          except Exception as e:
+              print(f"配置生成失败: {e}")
+              sys.exit(1)
+          PY
+          echo "启动 sing-box..."
+          ./sing-box run -c config.json > sing-box.log 2>&1 &
+          echo $! > sing-box.pid
+          sleep 3
+          if ! kill -0 $(cat sing-box.pid) 2>/dev/null; then
+            echo "sing-box 启动失败，日志:"
+            cat sing-box.log
+            exit 1
+          fi
+          echo "验证代理连接..."
+          if curl -s --max-time 10 -x socks5://127.0.0.1:1080 https://www.google.com -o /dev/null; then
+            echo "✅ 代理连接正常"
           else
-            echo "Proxy disabled"
+            echo "❌ 代理连接失败，日志:"
+            cat sing-box.log
+            exit 1
           fi
 
-      - name: Run app.py
-        run: python app.py
+      - name: 运行脚本
+        env:
+          USERNAME: ${{ secrets.USERNAME }}
+          PASSWORD: ${{ secrets.PASSWORD }}
+          NODE_LINK: ${{ secrets.NODE_LINK }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          IS_PROXY: "true"
+          PROXY_SERVER: "socks5://127.0.0.1:1080"
+        run: |
+          # 使用 xvfb-run 来提供虚拟显示环境
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" python app.py
