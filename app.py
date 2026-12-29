@@ -42,9 +42,8 @@ def click_text(sb, texts, tries=30):
                 return {text:(e.innerText || e.value || '').trim(), x:x, y:y,
                         left:Math.round(r.left), top:Math.round(r.top),
                         width:Math.round(r.width), height:Math.round(r.height)};
-                })(arguments[0]);
-                """,
-                text
+                })(PLACEHOLDER);
+                """.replace("PLACEHOLDER", json.dumps(text, ensure_ascii=False))
             )
             if not target:
                 log("未找到可见按钮", text, "第", i + 1, "次")
