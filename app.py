@@ -25,7 +25,7 @@ def locate(sb, texts):
     for text in texts:
         hit = sb.execute_script(
             "(function(t){const es=[...document.querySelectorAll('a,button,div,span,li')]"
-            ".filter(x=>(x.innerText||'').trim().includes(t)&&x.getBoundingClientRect().width>0&&!x.disabled)"
+            ".filter(x=>(((x.innerText||'').trim().includes(t))||((x.getAttribute('aria-label')||'').includes(t))||((x.getAttribute('title')||'').includes(t)))&&x.getBoundingClientRect().width>0&&!x.disabled)"
             ".sort((a,b)=>(a.innerText||'').trim().length-(b.innerText||'').trim().length);"
             "if(!es.length)return null;const e=es[0];e.scrollIntoView({block:'center'});"
             "const r=e.getBoundingClientRect();"
@@ -116,7 +116,7 @@ with SB(**kwargs) as sb:
 
     # 先把网站语言改成英文
     sb.open(BASE + "/"); sb.sleep(3)
-    if os_click(sb, ["中文"], tries=5):
+    if os_click(sb, ["语言: 中文", "中文"], tries=5):
         sb.sleep(2)
         if os_click(sb, ["English"], tries=10):
             sb.sleep(3)
