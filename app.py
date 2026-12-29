@@ -78,7 +78,7 @@ def wait_text(sb, texts, secs=15):
     return False
 
 def days(txt):
-    m = re.search(r"到期\s*(\d+)\s*天", txt)
+    m = re.search(r"到期\s*(\d+)\s*天", txt) or re.search(r"(\d+)\s*days", txt, re.I)
     return int(m.group(1)) if m else None
 
 IS_PROXY = os.getenv("IS_PROXY", "false").lower() == "true"
