@@ -61,14 +61,19 @@ def click_text(sb, texts, tries=30):
 
 def click_increase_from_screenshot(sb, tries=10):
     # 只依据弹窗截图 OCR 定位“增加”，不依赖具体天数或 DOM 按钮文字。
-    from pathlib import Path
     import pytesseract
     from pytesseract import Output
     os.makedirs("artifacts", exist_ok=True)
     for attempt in range(tries):
         shot = f"artifacts/increase_before_{attempt + 1}.png"
-        if not sb.save_screenshot(shot):
-            log("截图失败", shot)
+        try:
+            sb.save_screenshot(shot)
+        except Exception as e:
+            log("截图失败", shot, repr(e))
+            sb.sleep(1)
+            continue
+        if not os.path.isfile(shot) or os.path.getsize(shot) == 0:
+            log("截图文件不存在或为空", shot)
             sb.sleep(1)
             continue
         try:
@@ -77,16 +82,33 @@ def click_increase_from_screenshot(sb, tries=10):
             log("截图 OCR 失败", repr(e))
             raise
         matches = []
+        # 中文 OCR 有时会把“增”“加”拆成相邻两个词，合并同一行相邻识别框再匹配。
+        tokens = []
         for i, raw in enumerate(data.get("text", [])):
             word = (raw or "").strip().replace(" ", "")
+            if not word:
+                continue
             try:
                 confidence = float(data["conf"][i])
             except Exception:
                 confidence = -1
+            tokens.append((i, word, confidence, int(data["left"][i]), int(data["top"][i]), int(data["width"][i]), int(data["height"][i])))
+        candidates = []
+        for token in tokens:
+            candidates.append([token])
+        for j in range(len(tokens) - 1):
+            a, b = tokens[j], tokens[j + 1]
+            same_line = all(data[k][a[0]] == data[k][b[0]] for k in ("block_num", "par_num", "line_num"))
+            gap = b[3] - (a[3] + a[5])
+            if same_line and 0 <= gap <= max(a[6], b[6]) * 2:
+                candidates.append([a, b])
+        for group in candidates:
+            word = "".join(t[1] for t in group)
+            confidence = min(t[2] for t in group)
             if "增加" in word and confidence >= 20:
-                x = int(data["left"][i]); y = int(data["top"][i])
-                w = int(data["width"][i]); h = int(data["height"][i])
-                matches.append((confidence, x, y, w, h, word))
+                x = min(t[3] for t in group); y = min(t[4] for t in group)
+                right = max(t[3] + t[5] for t in group); bottom = max(t[4] + t[6] for t in group)
+                matches.append((confidence, x, y, right - x, bottom - y, word))
         if not matches:
             log("截图中暂未识别到‘增加’，第", attempt + 1, "次；截图", shot)
             sb.sleep(1)
