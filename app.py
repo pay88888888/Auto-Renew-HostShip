@@ -141,7 +141,7 @@ with SB(**kwargs) as sb:
             log(sid, "已满14天跳过"); continue
         if not os_click(sb, ["Renew", "续期"]):
             log(sid, "续期按钮没点上，失败退出"); sys.exit(1)
-        if not wait_text(sb, ["Renew Server", "续期服务器"], 10):
+        if not wait_text(sb, ["Add", "Renew Server", "续期服务器", "增加"], 10):
             log(sid, "弹窗没出来，失败退出"); sys.exit(1)
         sb.sleep(1)
         if not os_click(sb, ["Add", "Increase", "增加"]):
