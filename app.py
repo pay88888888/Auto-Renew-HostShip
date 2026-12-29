@@ -15,7 +15,7 @@ def click_text(sb, texts, tries=30):
         for text in texts:
             target = sb.execute_script(
                 """
-                const t = arguments[0];
+                (function(t) {
                 const visible = e => {
                     const r = e.getBoundingClientRect();
                     const s = getComputedStyle(e);
@@ -42,6 +42,7 @@ def click_text(sb, texts, tries=30):
                 return {text:(e.innerText || e.value || '').trim(), x:x, y:y,
                         left:Math.round(r.left), top:Math.round(r.top),
                         width:Math.round(r.width), height:Math.round(r.height)};
+                })(arguments[0]);
                 """,
                 text
             )
