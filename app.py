@@ -16,6 +16,7 @@ def click(sb,texts,tries=30):
    for(const e of all){
      const target=e.closest('button,a,[role="button"],[onclick]')||e;
      if(!visible(target))continue;
+     target.scrollIntoView({block:'center'});
      const r=target.getBoundingClientRect();
      return {tag:target.tagName,text:norm(target).slice(0,120),x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)};
    }
