@@ -27,13 +27,17 @@ def click_text(sb, texts, tries=30):
     log("点击失败", texts, "重试", tries, "次仍未点上")
     return False
 
-def wait_text(sb, text, secs=15):
+def wait_text(sb, texts, secs=15):
+    if isinstance(texts, str):
+        texts = [texts]
     for w in range(secs):
-        if text in sb.get_text("body"):
-            log("等到文字", text, "第", w + 1, "秒")
-            return True
+        body = sb.get_text("body")
+        for text in texts:
+            if text in body:
+                log("等到文字", text, "第", w + 1, "秒")
+                return True
         sb.sleep(1)
-    log("等了", secs, "秒没等到", text)
+    log("等了", secs, "秒没等到", texts)
     return False
 
 def days(txt):
@@ -93,16 +97,16 @@ with SB(**kwargs) as sb:
         if not click_text(sb, ["续期", "Renew"]):
             log(sid, "续期按钮没点上，失败退出"); sys.exit(1)
         # 3 等弹窗“续期服务器”
-        if not wait_text(sb, "续期服务器", 10):
+        if not wait_text(sb, ["续期服务器", "Renew Server"], 10):
             log(sid, "弹窗没出来，失败退出"); sys.exit(1)
         txt = sb.get_text("body"); log(sid, "弹窗尾部", txt[-400:])
         if "Maximum" in txt and "reached" in txt:
             log(sid, "已满跳过"); continue
         # 4 点弹窗“增加 3 天”（天数不固定，认“增加”）
-        if not click_text(sb, "增加"):
+        if not click_text(sb, ["增加", "Add", "Increase"]):
             log(sid, "增加按钮没点上，失败退出"); sys.exit(1)
         # 5 等提示“服务器已续期：增加了 3 天。”
-        wait_text(sb, "服务器已续期", 15)
+        wait_text(sb, ["服务器已续期", "renewed", "Renewed"], 15)
         # 6 刷新核对天数涨没涨，最多刷 3 次
         d1 = None
         for r in range(3):
