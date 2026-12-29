@@ -1,14 +1,20 @@
-import os,json
+import os,json,re,sys
 from seleniumbase import SB
 USERNAME=os.getenv("USERNAME","");PASSWORD=os.getenv("PASSWORD","")
 def log(*a):print("[*]",*a,flush=True)
-def click(sb,text):
- for _ in range(10):
-  ok=sb.execute_script("(function(t){const e=[...document.querySelectorAll('a,button')].find(x=>(x.innerText||'').trim().includes(t)&&x.getBoundingClientRect().width>0&&!x.disabled);if(e){e.click();return true}return false})("+json.dumps(text)+")")
-  log("点击",text,ok)
-  if ok:return True
+def click(sb,texts,tries=30):
+ if isinstance(texts,str):texts=[texts]
+ for i in range(tries):
+  for text in texts:
+   ok=sb.execute_script("(function(t){const e=[...document.querySelectorAll('a,button')].find(x=>(x.innerText||'').trim().includes(t)&&x.getBoundingClientRect().width>0&&!x.disabled);if(e){e.click();return true}return false})("+json.dumps(text)+")")
+   log("点击",text,ok,"第",i+1,"次")
+   if ok:return True
   sb.sleep(1)
+ log("点击失败",texts,"重试",tries,"次仍未点上")
  return False
+def days(txt):
+ m=re.search(r"到期\s*(\d+)\s*天",txt)
+ return int(m.group(1)) if m else None
 kwargs=dict(uc=True,headless=False,agent="desktop",locale_code="zh-CN",chromium_arg="--no-sandbox,--disable-dev-shm-usage,--disable-gpu")
 if os.getenv("IS_PROXY","false").lower()=="true":
  kwargs["proxy"]=os.getenv("PROXY_SERVER","").strip() or "socks5://127.0.0.1:1080";log("代理",kwargs["proxy"])
@@ -37,9 +43,14 @@ with SB(**kwargs) as sb:
  log("获取服务器",ids)
  for sid in ids:
   sb.open(f"https://panel.host-ship.com/server/{sid}");sb.sleep(3)
-  log(sid,sb.get_text("body")[:500])
-  click(sb,"Renew");sb.sleep(2)
+  before=sb.get_text("body");log(sid,before[:500]);d0=days(before)
+  if not click(sb,["续期","Renew"]):log(sid,"续期按钮没点上，失败退出");sys.exit(1)
+  sb.sleep(2)
   txt=sb.get_text("body");log(sid,"弹窗",txt[:500])
   if "Maximum 14 days reached" in txt:log(sid,"已满跳过");continue
-  click(sb,"增加");sb.sleep(3)
-  log(sid,"续期后",sb.get_text("body")[:500])
+  if not click(sb,"增加"):log(sid,"增加按钮没点上，失败退出");sys.exit(1)
+  sb.sleep(3)
+  after=sb.get_text("body");log(sid,"续期后",after[:500]);d1=days(after)
+  log(sid,"剩余天数",d0,"->",d1)
+  if d0 is not None and d1 is not None and d1<=d0:log(sid,"剩余天数没增加，续期未成功，失败退出");sys.exit(1)
+  log(sid,"续期成功")
