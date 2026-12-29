@@ -42,7 +42,7 @@ def click(sb,texts,tries=30):
  log("点击失败",texts,"重试",tries,"次仍未点上")
  return False
 def days(txt):
- m=re.search(r"到期\\s*(\\d+)\\s*天",txt)
+ m=re.search(r"到期\s*(\d+)\s*天",txt)
  return int(m.group(1)) if m else None
 kwargs=dict(uc=True,headless=False,agent="desktop",locale_code="zh-CN",chromium_arg="--no-sandbox,--disable-dev-shm-usage,--disable-gpu")
 if os.getenv("IS_PROXY","false").lower()=="true":
