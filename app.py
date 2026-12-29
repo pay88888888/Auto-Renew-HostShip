@@ -8,8 +8,7 @@ def click(sb,texts,tries=30):
   for text in texts:
    # 不再限定 a/button：面板里的续期和增加可能是 div/span 等自定义控件。
    # 优先定位可见且文字最短的匹配元素，再向上寻找真正可点击的父元素。
-   hit=sb.execute_script("""
-   const t=arguments[0];
+   script="""
    const norm=e=>(e.innerText||e.textContent||'').replace(/\\s+/g,' ').trim();
    const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'&&Number(s.opacity)!==0};
    const all=[...document.querySelectorAll('body *')].filter(e=>visible(e)&&norm(e).includes(t));
@@ -21,7 +20,8 @@ def click(sb,texts,tries=30):
      return {tag:target.tagName,text:norm(target).slice(0,120),x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)};
    }
    return null;
-   """,text)
+   """
+   hit=sb.execute_script("(function(t){"+script+"})("+json.dumps(text,ensure_ascii=False)+")")
    if hit:
     try:
      # 使用 UC GUI 坐标点击，避免只支持 a/button 的 XPath 定位漏掉自定义控件。
