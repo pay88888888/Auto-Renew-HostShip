@@ -87,8 +87,8 @@ with SB(**kwargs) as sb:
         sb.open(f"https://panel.host-ship.com/server/{sid}"); sb.sleep(3)
         before = sb.get_text("body"); d0 = days(before)
         log(sid, "续期前剩余天数", d0)
-        if d0 is not None and d0 >= 28:
-            log(sid, "已满28天跳过"); continue
+        if d0 is not None and d0 >= 14:
+            log(sid, "已满14天跳过"); continue
         # 2 点“续期”按钮
         if not click_text(sb, ["续期", "Renew"]):
             log(sid, "续期按钮没点上，失败退出"); sys.exit(1)
