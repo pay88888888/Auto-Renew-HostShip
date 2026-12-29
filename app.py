@@ -9,7 +9,7 @@ def click(sb,texts,tries=30):
    hit=sb.execute_script("(function(t){const es=[...document.querySelectorAll('a,button')].filter(x=>(x.innerText||'').trim().includes(t)&&x.getBoundingClientRect().width>0&&!x.disabled).sort((a,b)=>(a.innerText||'').trim().length-(b.innerText||'').trim().length);if(es.length){const e=es[0];const s=(e.innerText||'').trim();e.scrollIntoView({block:'center'});return s}return ''})("+json.dumps(text)+")")
    if hit:
     try:
-     sb.click("//*[self::a or self::button][contains(normalize-space(.),"+json.dumps(text)+")]",by="xpath",timeout=3)
+     sb.click("//*[self::a or self::button][contains(normalize-space(.),"+json.dumps(text,ensure_ascii=False)+")]",by="xpath",timeout=3)
      log("点击",text,True,"命中按钮",hit,"第",i+1,"次");return True
     except Exception as e:log("真实点击异常",text,hit,e)
    else:log("点击",text,False,"第",i+1,"次")
