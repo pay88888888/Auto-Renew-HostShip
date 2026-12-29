@@ -22,7 +22,9 @@ jobs:
       - name: 安装依赖和中文截图 OCR
         run: |
           sudo apt-get update
-          sudo apt-get install -y tesseract-ocr tesseract-ocr-chi-sim
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-chi-sim fonts-noto-cjk fonts-noto-cjk-extra fontconfig
+          sudo fc-cache -fv
+          fc-match sans:lang=zh-cn
           python -m pip install --upgrade pip
           pip install seleniumbase pytesseract pillow
           seleniumbase install chromedriver
