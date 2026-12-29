@@ -1,6 +1,6 @@
 ## 🚀 HostShip 自动续期（GitHub Actions）
 
-定时登录自动续期 [HostShip](https://panel.host-ship.com) 服务器，每 13 天运行，满 14 天跳过。
+定时登录自动续期 [HostShip](https://panel.host-ship.com) 服务器，每 3 天北京时间 10:17 运行，一次续期增加 3 天、最多 14 天，满 14 天跳过。
 
 ### 🔐 Secrets
 
