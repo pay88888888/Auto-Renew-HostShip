@@ -1,22 +1,18 @@
 import os,json,re,sys
 from seleniumbase import SB
-from selenium.webdriver.common.by import By
 USERNAME=os.getenv("USERNAME","");PASSWORD=os.getenv("PASSWORD","")
 def log(*a):print("[*]",*a,flush=True)
 def click(sb,texts,tries=30):
  if isinstance(texts,str):texts=[texts]
  for i in range(tries):
   for text in texts:
-   hit=""
-   try:
-    els=[e for e in sb.driver.find_elements(By.XPATH,"//*[self::a or self::button][contains(normalize-space(.),"+json.dumps(text)+")]") if e.is_displayed() and e.is_enabled()]
-    els.sort(key=lambda e:len((e.text or "").strip()))
-    if els:
-     hit=(els[0].text or "").strip()
-     sb.execute_script("arguments[0].scrollIntoView({block:'center'})",els[0]);sb.sleep(0.5);els[0].click()
-   except Exception as e:log("点击异常",text,e)
-   log("点击",text,bool(hit),"命中按钮",hit,"第",i+1,"次")
-   if hit:return True
+   hit=sb.execute_script("(function(t){const es=[...document.querySelectorAll('a,button')].filter(x=>(x.innerText||'').trim().includes(t)&&x.getBoundingClientRect().width>0&&!x.disabled).sort((a,b)=>(a.innerText||'').trim().length-(b.innerText||'').trim().length);if(es.length){const e=es[0];const s=(e.innerText||'').trim();e.scrollIntoView({block:'center'});return s}return ''})("+json.dumps(text)+")")
+   if hit:
+    try:
+     sb.click("//*[self::a or self::button][contains(normalize-space(.),"+json.dumps(text)+")]",by="xpath",timeout=3)
+     log("点击",text,True,"命中按钮",hit,"第",i+1,"次");return True
+    except Exception as e:log("真实点击异常",text,hit,e)
+   else:log("点击",text,False,"第",i+1,"次")
   sb.sleep(1)
  log("点击失败",texts,"重试",tries,"次仍未点上")
  return False
