@@ -8,21 +8,53 @@ def log(*a):
     print("[*]", *a, flush=True)
 
 def click_text(sb, texts, tries=30):
-    # 按页面文字找 a/button，文字最短的优先，点不上每秒重试
+    # 定位真实交互按钮，滚动到视口内后用操作系统鼠标点击
     if isinstance(texts, str):
         texts = [texts]
     for i in range(tries):
         for text in texts:
-            hit = sb.execute_script(
-                "(function(t){const es=[...document.querySelectorAll('a,button')]"
-                ".filter(x=>(x.innerText||'').trim().includes(t)&&x.getBoundingClientRect().width>0&&!x.disabled)"
-                ".sort((a,b)=>(a.innerText||'').trim().length-(b.innerText||'').trim().length);"
-                "if(es.length){const e=es[0];const s=(e.innerText||'').trim();e.click();return s}return ''})("
-                + json.dumps(text, ensure_ascii=False) + ")"
+            target = sb.execute_script(
+                """
+                const t = arguments[0];
+                const visible = e => {
+                    const r = e.getBoundingClientRect();
+                    const s = getComputedStyle(e);
+                    return r.width > 0 && r.height > 0 &&
+                        s.display !== 'none' && s.visibility !== 'hidden' &&
+                        !e.disabled && e.getAttribute('aria-disabled') !== 'true';
+                };
+                const all = [...document.querySelectorAll(
+                    'button,a,[role="button"],input[type="button"],input[type="submit"]'
+                )].filter(e => visible(e) &&
+                    ((e.innerText || e.value || '').trim().includes(t)));
+                all.sort((a,b) =>
+                    (a.innerText || a.value || '').trim().length -
+                    (b.innerText || b.value || '').trim().length
+                );
+                if (!all.length) return null;
+                const e = all[0];
+                e.scrollIntoView({block:'center', inline:'center', behavior:'instant'});
+                const r = e.getBoundingClientRect();
+                const x = Math.round(window.screenX +
+                    (window.outerWidth - window.innerWidth) / 2 + r.left + r.width / 2);
+                const y = Math.round(window.screenY +
+                    (window.outerHeight - window.innerHeight) + r.top + r.height / 2);
+                return {text:(e.innerText || e.value || '').trim(), x:x, y:y,
+                        left:Math.round(r.left), top:Math.round(r.top),
+                        width:Math.round(r.width), height:Math.round(r.height)};
+                """,
+                text
             )
-            log("点击", text, bool(hit), "命中按钮", hit, "第", i + 1, "次")
-            if hit:
+            if not target:
+                log("未找到可见按钮", text, "第", i + 1, "次")
+                continue
+            log("准备真实鼠标点击", text, target)
+            try:
+                sb.uc_gui_click_x_y(target["x"], target["y"])
+                log("真实鼠标点击已执行", text, "屏幕坐标", target["x"], target["y"])
                 return True
+            except Exception as e:
+                log("真实鼠标点击异常", text, repr(e))
         sb.sleep(1)
     log("点击失败", texts, "重试", tries, "次仍未点上")
     return False
