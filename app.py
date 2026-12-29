@@ -115,9 +115,9 @@ def click_increase_from_screenshot(sb, tries=10):
             continue
         # 取 OCR 置信度最高的“增加”文字中心点；按钮文案中的天数不参与匹配。
         confidence, x, y, w, h, word = max(matches, key=lambda item: item[0])
-        metrics = sb.execute_script("return {sx:window.screenX, sy:window.screenY, ow:window.outerWidth, oh:window.outerHeight, iw:window.innerWidth, ih:window.innerHeight}")
-        scale_x = metrics["iw"] / max(1, sb.execute_script("return document.documentElement.clientWidth"))
-        scale_y = metrics["ih"] / max(1, sb.execute_script("return document.documentElement.clientHeight"))
+        metrics = sb.execute_script("({sx:window.screenX, sy:window.screenY, ow:window.outerWidth, oh:window.outerHeight, iw:window.innerWidth, ih:window.innerHeight})")
+        scale_x = metrics["iw"] / max(1, sb.execute_script("document.documentElement.clientWidth"))
+        scale_y = metrics["ih"] / max(1, sb.execute_script("document.documentElement.clientHeight"))
         # SeleniumBase 截图为浏览器视口；映射到 Xvfb 屏幕坐标。
         cx = (x + w / 2) * scale_x
         cy = (y + h / 2) * scale_y
