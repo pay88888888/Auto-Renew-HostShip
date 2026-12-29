@@ -24,7 +24,7 @@ def locate(sb, texts):
         texts = [texts]
     for text in texts:
         hit = sb.execute_script(
-            "(function(t){const es=[...document.querySelectorAll('a,button')]"
+            "(function(t){const es=[...document.querySelectorAll('a,button,div,span,li')]"
             ".filter(x=>(x.innerText||'').trim().includes(t)&&x.getBoundingClientRect().width>0&&!x.disabled)"
             ".sort((a,b)=>(a.innerText||'').trim().length-(b.innerText||'').trim().length);"
             "if(!es.length)return null;const e=es[0];e.scrollIntoView({block:'center'});"
@@ -53,7 +53,7 @@ def os_click(sb, texts, tries=30):
             except Exception as e:
                 log("pyautogui 点击失败,退回 JS 点击", e)
                 sb.execute_script(
-                    "(function(t){const e=[...document.querySelectorAll('a,button')]"
+                    "(function(t){const e=[...document.querySelectorAll('a,button,div,span,li')]"
                     ".find(x=>(x.innerText||'').trim()===t);if(e)e.click()})("
                     + json.dumps(hit["text"], ensure_ascii=False) + ")"
                 )
