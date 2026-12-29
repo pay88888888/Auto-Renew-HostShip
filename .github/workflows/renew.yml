@@ -2,7 +2,7 @@ name: Auto Renew HostShip
 
 on:
   schedule:
-    - cron: '17 2 1,12,23 * *'
+    - cron: '17 2 */3 * *'
   workflow_dispatch:
 
 jobs:
