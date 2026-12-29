@@ -114,6 +114,18 @@ with SB(**kwargs) as sb:
         os_click(sb, ["登录", "Login"]); sb.sleep(5)
     log("登录后", sb.get_current_url())
 
+    # 先把网站语言改成英文
+    sb.open(BASE + "/"); sb.sleep(3)
+    if os_click(sb, ["中文"], tries=5):
+        sb.sleep(2)
+        if os_click(sb, ["English"], tries=10):
+            sb.sleep(3)
+            log("已切换英文,当前页面尾部", sb.get_text("body")[-300:])
+        else:
+            log("没找到 English 选项,保持中文继续")
+    else:
+        log("没找到语言切换,保持当前语言继续")
+
     sb.open(BASE + "/"); sb.sleep(3)
     ids = sb.execute_script(
         "(()=>[...new Set([...document.querySelectorAll('a')].map(a=>a.href)"
@@ -127,12 +139,12 @@ with SB(**kwargs) as sb:
         log(sid, "续期前剩余天数", d0)
         if d0 is not None and d0 >= 14:
             log(sid, "已满14天跳过"); continue
-        if not os_click(sb, ["续期", "Renew"]):
+        if not os_click(sb, ["Renew", "续期"]):
             log(sid, "续期按钮没点上，失败退出"); sys.exit(1)
-        if not wait_text(sb, ["续期服务器", "Renew Server"], 10):
+        if not wait_text(sb, ["Renew Server", "续期服务器"], 10):
             log(sid, "弹窗没出来，失败退出"); sys.exit(1)
         sb.sleep(1)
-        if not os_click(sb, ["增加", "Add", "Increase"]):
+        if not os_click(sb, ["Add", "Increase", "增加"]):
             log(sid, "增加按钮没点上，失败退出"); sys.exit(1)
         ok = wait_text(sb, ["服务器已续期", "秒后可再次续期", "renewed", "Renewed"], 15)
         d1 = None
