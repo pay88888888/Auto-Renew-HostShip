@@ -49,8 +49,12 @@ with SB(**kwargs) as sb:
   txt=sb.get_text("body");log(sid,"弹窗尾部",txt[-800:])
   if "Maximum 14 days reached" in txt:log(sid,"已满跳过");continue
   if not click(sb,"增加"):log(sid,"增加按钮没点上，失败退出");sys.exit(1)
-  sb.sleep(3)
-  sb.sleep(2);sb.open(f"https://panel.host-ship.com/server/{sid}");sb.sleep(3);after=sb.get_text("body");log(sid,"续期后刷新",after[:500]);log(sid,"续期后尾部",after[-500:]);d1=days(after)
+  for w in range(15):
+   sb.sleep(1);tt=sb.get_text("body")
+   if "服务器已续期" in tt:log(sid,"等到提示 服务器已续期 第",w+1,"秒");break
+   if w in (2,5,9,14):log(sid,"等提示中 第",w+1,"秒 尾部",tt[-200:])
+  else:log(sid,"等了15秒没等到服务器已续期提示")
+  sb.open(f"https://panel.host-ship.com/server/{sid}");sb.sleep(3);after=sb.get_text("body");log(sid,"续期后刷新",after[:500]);log(sid,"续期后尾部",after[-500:]);d1=days(after)
   log(sid,"剩余天数",d0,"->",d1)
   if d0 is not None and d1 is not None and d1<=d0:log(sid,"剩余天数没增加，续期未成功，失败退出");sys.exit(1)
   log(sid,"续期成功")
