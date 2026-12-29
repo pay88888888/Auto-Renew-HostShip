@@ -105,17 +105,21 @@ with SB(**kwargs) as sb:
         # 4 点弹窗“增加 3 天”（天数不固定，认“增加”）
         if not click_text(sb, ["增加", "Add", "Increase"]):
             log(sid, "增加按钮没点上，失败退出"); sys.exit(1)
-        # 5 等提示“服务器已续期：增加了 3 天。”
-        wait_text(sb, ["服务器已续期", "renewed", "Renewed"], 15)
-        # 6 刷新核对天数涨没涨，最多刷 3 次
+        # 5 等提示“服务器已续期”或按钮变“xx 秒后可再次续期”
+        ok = wait_text(sb, ["服务器已续期", "秒后可再次续期", "renewed", "Renewed"], 15)
+        # 6 刷新核对天数，天数可能延迟更新，最多等 60 秒
         d1 = None
-        for r in range(3):
-            sb.sleep(2)
+        for r in range(6):
+            sb.sleep(5)
             sb.open(f"https://panel.host-ship.com/server/{sid}"); sb.sleep(3)
-            d1 = days(sb.get_text("body"))
+            body = sb.get_text("body"); d1 = days(body)
             log(sid, "刷新核对第", r + 1, "次 剩余天数", d0, "->", d1)
+            if "秒后可再次续期" in body:
+                ok = True; log(sid, "按钮在冷却中，续期已生效")
             if d0 is not None and d1 is not None and d1 > d0:
+                ok = True; break
+            if ok:
                 break
-        if d0 is not None and d1 is not None and d1 <= d0:
-            log(sid, "剩余天数没增加，续期未成功，失败退出"); sys.exit(1)
+        if not ok:
+            log(sid, "没等到续期提示、天数也没增加，失败退出"); sys.exit(1)
         log(sid, "续期成功", d0, "->", d1)
