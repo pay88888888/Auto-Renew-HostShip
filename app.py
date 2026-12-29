@@ -6,39 +6,9 @@ def click(sb,texts,tries=30):
  if isinstance(texts,str):texts=[texts]
  for i in range(tries):
   for text in texts:
-   # 不再限定 a/button：面板里的续期和增加可能是 div/span 等自定义控件。
-   # 优先定位可见且文字最短的匹配元素，再向上寻找真正可点击的父元素。
-   script="""
-   const norm=e=>(e.innerText||e.textContent||'').replace(/\\s+/g,' ').trim();
-   const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'&&Number(s.opacity)!==0};
-   const all=[...document.querySelectorAll('body *')].filter(e=>visible(e)&&norm(e).includes(t));
-   all.sort((a,b)=>norm(a).length-norm(b).length||a.getBoundingClientRect().width*a.getBoundingClientRect().height-b.getBoundingClientRect().width*b.getBoundingClientRect().height);
-   for(const e of all){
-     const target=e.closest('button,a,[role="button"],[onclick]')||e;
-     if(!visible(target))continue;
-     target.scrollIntoView({block:'center'});
-     const r=target.getBoundingClientRect();
-     return {tag:target.tagName,text:norm(target).slice(0,120),x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)};
-   }
-   return null;
-   """
-   hit=sb.execute_script("(function(t){"+script+"})("+json.dumps(text,ensure_ascii=False)+")")
-   if hit:
-    try:
-     # 使用 UC GUI 坐标点击，避免只支持 a/button 的 XPath 定位漏掉自定义控件。
-     sb.uc_gui_click_x_y(hit["x"],hit["y"])
-     log("坐标点击",text,True,"元素",hit["tag"],"文字",hit["text"],"坐标",hit["x"],hit["y"],"第",i+1,"次")
-     return True
-    except Exception as e:
-     log("坐标点击异常",text,hit,e)
-     # 备用：点击包含目标文字的最内层可见文本元素。
-     try:
-      xp="//*[contains(normalize-space(string(.)),"+json.dumps(text,ensure_ascii=False)+") and not(.//*[contains(normalize-space(string(.)),"+json.dumps(text,ensure_ascii=False)+")])]"
-      sb.click(xp,by="xpath",timeout=3)
-      log("XPath备用点击",text,True,"第",i+1,"次")
-      return True
-     except Exception as e2:log("XPath备用点击异常",text,e2)
-   else:log("未找到可见文字",text,"第",i+1,"次")
+   hit=sb.execute_script("(function(t){const es=[...document.querySelectorAll('a,button')].filter(x=>(x.innerText||'').trim().includes(t)&&x.getBoundingClientRect().width>0&&!x.disabled).sort((a,b)=>(a.innerText||'').trim().length-(b.innerText||'').trim().length);if(es.length){const e=es[0];const s=(e.innerText||'').trim();e.click();return s}return ''})("+json.dumps(text)+")")
+   log("点击",text,bool(hit),"命中按钮",hit,"第",i+1,"次")
+   if hit:return True
   sb.sleep(1)
  log("点击失败",texts,"重试",tries,"次仍未点上")
  return False
