@@ -59,6 +59,61 @@ def click_text(sb, texts, tries=30):
     log("点击失败", texts, "重试", tries, "次仍未点上")
     return False
 
+def click_increase_from_screenshot(sb, tries=10):
+    # 只依据弹窗截图 OCR 定位“增加”，不依赖具体天数或 DOM 按钮文字。
+    from pathlib import Path
+    import pytesseract
+    from pytesseract import Output
+    os.makedirs("artifacts", exist_ok=True)
+    for attempt in range(tries):
+        shot = f"artifacts/increase_before_{attempt + 1}.png"
+        if not sb.save_screenshot(shot):
+            log("截图失败", shot)
+            sb.sleep(1)
+            continue
+        try:
+            data = pytesseract.image_to_data(shot, lang="chi_sim+eng", output_type=Output.DICT, config="--psm 11")
+        except Exception as e:
+            log("截图 OCR 失败", repr(e))
+            raise
+        matches = []
+        for i, raw in enumerate(data.get("text", [])):
+            word = (raw or "").strip().replace(" ", "")
+            try:
+                confidence = float(data["conf"][i])
+            except Exception:
+                confidence = -1
+            if "增加" in word and confidence >= 20:
+                x = int(data["left"][i]); y = int(data["top"][i])
+                w = int(data["width"][i]); h = int(data["height"][i])
+                matches.append((confidence, x, y, w, h, word))
+        if not matches:
+            log("截图中暂未识别到‘增加’，第", attempt + 1, "次；截图", shot)
+            sb.sleep(1)
+            continue
+        # 取 OCR 置信度最高的“增加”文字中心点；按钮文案中的天数不参与匹配。
+        confidence, x, y, w, h, word = max(matches, key=lambda item: item[0])
+        metrics = sb.execute_script("return {sx:window.screenX, sy:window.screenY, ow:window.outerWidth, oh:window.outerHeight, iw:window.innerWidth, ih:window.innerHeight}")
+        scale_x = metrics["iw"] / max(1, sb.execute_script("return document.documentElement.clientWidth"))
+        scale_y = metrics["ih"] / max(1, sb.execute_script("return document.documentElement.clientHeight"))
+        # SeleniumBase 截图为浏览器视口；映射到 Xvfb 屏幕坐标。
+        cx = (x + w / 2) * scale_x
+        cy = (y + h / 2) * scale_y
+        screen_x = round(metrics["sx"] + (metrics["ow"] - metrics["iw"]) / 2 + cx)
+        screen_y = round(metrics["sy"] + (metrics["oh"] - metrics["ih"]) + cy)
+        log("截图 OCR 命中", repr(word), "置信度", confidence, "截图框", (x, y, w, h), "系统屏幕坐标", (screen_x, screen_y))
+        try:
+            sb.uc_gui_click_x_y(screen_x, screen_y)
+            log("已按截图识别坐标执行鼠标点击‘增加’")
+            sb.sleep(2)
+            sb.save_screenshot("artifacts/increase_after_click.png")
+            return True
+        except Exception as e:
+            log("截图坐标点击异常", repr(e))
+            sb.sleep(1)
+    log("截图 OCR 多次未能定位并点击‘增加’")
+    return False
+
 def wait_text(sb, texts, secs=15):
     if isinstance(texts, str):
         texts = [texts]
@@ -134,8 +189,8 @@ with SB(**kwargs) as sb:
         txt = sb.get_text("body"); log(sid, "弹窗尾部", txt[-400:])
         if "Maximum" in txt and "reached" in txt:
             log(sid, "已满跳过"); continue
-        # 4 点弹窗“增加 3 天”（天数不固定，认“增加”）
-        if not click_text(sb, ["增加", "Add", "Increase"]):
+        # 4 截图 OCR 识别“增加”文字并按识别坐标真实鼠标点击，天数不固定
+        if not click_increase_from_screenshot(sb):
             log(sid, "增加按钮没点上，失败退出"); sys.exit(1)
         # 5 等提示“服务器已续期”或按钮变“xx 秒后可再次续期”
         ok = wait_text(sb, ["服务器已续期", "秒后可再次续期", "renewed", "Renewed"], 15)
