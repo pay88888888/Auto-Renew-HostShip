@@ -7,101 +7,40 @@ on:
 
 jobs:
   renew:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 15
 
     steps:
-      - name: 检出仓库
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: 配置Python环境
+      - name: 设置 Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.12'
 
-      - name: 安装依赖和中文截图 OCR
+      - name: 安装 Python 依赖
+        shell: pwsh
         run: |
-          sudo apt-get update
-          sudo apt-get install -y tesseract-ocr tesseract-ocr-chi-sim fonts-noto-cjk fonts-noto-cjk-extra fontconfig
-          sudo fc-cache -fv
-          fc-match sans:lang=zh-cn
-          python -m pip install --upgrade pip
-          pip install seleniumbase pytesseract pillow
+          pip install seleniumbase requests pyautogui
           seleniumbase install chromedriver
 
-      - name: 安装sing-box并启动代理
+      - name: 设置代理 (sing-box)
+        continue-on-error: true
+        shell: pwsh
         env:
           NODE_LINK: ${{ secrets.NODE_LINK }}
         run: |
-          set -e
-          if [ -z "$NODE_LINK" ]; then
-            echo "未设置 NODE_LINK，跳过代理，走本地网络"
-            exit 0
-          fi
-          echo "正在下载 sing-box..."
-          curl -fsSL -o sing-box.tar.gz https://github.com/SagerNet/sing-box/releases/download/v1.11.15/sing-box-1.11.15-linux-amd64.tar.gz
-          tar -xzf sing-box.tar.gz
-          mv sing-box-*/sing-box ./sing-box
-          chmod +x ./sing-box
-          echo "sing-box 版本: $(./sing-box version)"
-          python3 - << 'PY'
-          import os, json, subprocess, sys
-          try:
-              node_link = os.environ['NODE_LINK'].strip()
-              print('正在解析节点链接...')
-              result = subprocess.run(['./sing-box', 'tools', 'fetch', node_link], capture_output=True, text=True, timeout=30)
-              if result.returncode != 0:
-                  print(f"解析失败: {result.stderr}")
-                  sys.exit(1)
-              outbound = json.loads(result.stdout)
-              if isinstance(outbound, dict) and 'outbounds' in outbound:
-                  outbound = outbound['outbounds'][0]
-              outbound['tag'] = 'proxy'
-              config = {'log': {'level': 'info'}, 'inbounds': [{'type': 'mixed', 'tag': 'mixed-in', 'listen': '127.0.0.1', 'listen_port': 1080}], 'outbounds': [outbound, {'type': 'direct', 'tag': 'direct'}], 'route': {'final': 'proxy'}}
-              with open('config.json', 'w') as f:
-                  json.dump(config, f, indent=2)
-              print('sing-box 配置生成成功')
-          except Exception as e:
-              print(f"配置生成失败: {e}")
-              sys.exit(1)
-          PY
-          echo "启动 sing-box..."
-          ./sing-box run -c config.json > sing-box.log 2>&1 &
-          echo $! > sing-box.pid
-          sleep 3
-          if ! kill -0 $(cat sing-box.pid) 2>/dev/null; then
-            echo "sing-box 启动失败，日志:"
-            cat sing-box.log
-            exit 1
-          fi
-          echo "验证代理连接..."
-          if curl -s --max-time 10 -x socks5://127.0.0.1:1080 https://www.google.com -o /dev/null; then
-            echo "✅ 代理连接正常"
-          else
-            echo "❌ 代理连接失败，日志:"
-            cat sing-box.log
-            exit 1
-          fi
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./setup_proxy.ps1
 
-      - name: 运行脚本
+      - name: 运行续期脚本
         env:
           USERNAME: ${{ secrets.USERNAME }}
           PASSWORD: ${{ secrets.PASSWORD }}
+          COOKIE: ${{ secrets.COOKIE }}
           NODE_LINK: ${{ secrets.NODE_LINK }}
-          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
-          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           IS_PROXY: ${{ secrets.NODE_LINK != '' }}
           PROXY_SERVER: "socks5://127.0.0.1:1080"
-          COOKIE: ${{ secrets.COOKIE }}
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
         run: |
-          # 使用 xvfb-run 来提供虚拟显示环境
-          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" python app.py
-
-      - name: 上传截图诊断文件
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: hostship-renew-screenshots
-          path: artifacts/*.png
-          if-no-files-found: ignore
-          retention-days: 7
+          python app.py
